@@ -19,6 +19,28 @@
 \arguments{
 \item{object}{A \code{MatisseObject}.}
 
+\item{ident.1}{Identity class to define markers for; pass an object of class
+\code{phylo} or 'clustertree' to find markers for a node in a cluster tree;
+passing 'clustertree' requires \code{\link[Seurat]{BuildClusterTree}} to have been run}
+
+\item{ident.2}{A second identity class for comparison; if \code{NULL},
+use all other cells for comparison; if an object of class \code{phylo} or
+'clustertree' is passed to \code{ident.1}, must pass a node to find markers for}
+
+\item{latent.vars}{Variables to test, used only when \code{test.use} is one of
+'LR', 'negbinom', 'poisson', or 'MAST'}
+
+\item{group.by}{Regroup cells into a different identity class prior to
+performing differential expression (see example); \code{"ident"} to use Idents}
+
+\item{subset.ident}{Subset a particular identity class prior to regrouping.
+Only relevant if group.by is set (see example)}
+
+\item{assay}{Assay to use in differential expression testing}
+
+\item{reduction}{Reduction to use in differential expression testing - will
+test for DE on cell embeddings}
+
 \item{...}{Additional arguments forwarded to
 \code{\link[Seurat]{FindMarkers}} (e.g. \code{ident.1}, \code{ident.2},
 \code{group.by}, \code{features}).}

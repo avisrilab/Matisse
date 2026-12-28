@@ -522,6 +522,356 @@ setMethod("PlotSashimi", "MatisseObject",
             title %||% event_id, !is.null(group_by))
 })
 
+
+# ========================================================================
+# function to plot the usage of a given isoform/transcript across all the cells
+# default reduction is UMAP to plot the usage
+# 1 = all the counts of the parent gene come from 1 isoform; 0 = all the counts of the parent gene come from other isoforms
+# can also split by condition for example
+# ========================================================================
+setMethod("PlotIU", "MatisseObject",
+  function(object,
+             transcript_id,
+             min_gene_count = 5L,
+             reduction = "umap",
+             pt.size = 0.5,
+             order = TRUE,
+             split.by = NULL,
+             verbose = TRUE,
+             ...) {
+
+        if (object@input.mode != "transcript") {
+            rlang::abort("PlotIU() is only applicable for MatisseObjects created in 'transcript' mode.")
+        }
+
+        seu <- object@seurat
+        cells <- colnames(seu)
+
+        iu_assay <- .get_assay_safe(seu, "isoform_usage")
+        if (is.null(iu_assay)) {
+            rlang::abort("No 'isoform_usage' assay found. Run CalculateIU() first.")
+        }
+        # needed for min_gene_count parameter
+        gene_assay <- .get_assay_safe(seu, "gene")
+        if (is.null(gene_assay)) {
+            rlang::abort("No 'gene' assay found. Aggregate gene_counts via CreateMatisseObject().")
+        }
+
+        iu_layer <- .get_assay_layer(iu_assay, "data")
+        gene_layer <- .get_assay_layer(gene_assay, "data")
+
+        if (!transcript_id %in% rownames(iu_layer)) {
+            rlang::abort(paste0("Transcript '", transcript_id, "' not found in the 'isoform_usage' assay."))
+        }
+
+        mart_idx <- match(transcript_id, biomart$ensembl_transcript_id)
+
+        if (is.na(mart_idx) || is.na(biomart$external_gene_name[mart_idx]) ||
+            biomart$external_gene_name[mart_idx] == "") {
+            rlang::abort(paste0("No gene mapping found in biomart for transcript: ", transcript_id))
+        }
+
+        gene_id <- biomart$external_gene_name[mart_idx]
+
+        if (!gene_id %in% rownames(gene_layer)) {
+            rlang::abort(paste0("Gene '", gene_id, "' not found in the 'gene' assay."))
+        }
+
+        usage <- as.numeric(iu_layer[transcript_id, cells])
+        gene_counts <- as.numeric(gene_layer[gene_id, cells])
+        usage[gene_counts < min_gene_count] <- NA_real_
+
+        if (verbose) {
+            cli::cli_alert_info(paste0(
+                "{sum(!is.na(usage))} / {length(usage)} cells pass min_gene_count = {min_gene_count}."
+            ))
+        }
+
+        # creating the embedding
+        embeds <- SeuratObject::Embeddings(seu, reduction = reduction)[cells, 1:2, drop = FALSE]
+        df <- data.frame(
+            dim1 = embeds[, 1],
+            dim2 = embeds[, 2],
+            usage = usage,
+            stringsAsFactors = FALSE
+        )
+
+        # optional split by param (ex: healthy vs. disease)
+        if (!is.null(split.by)) {
+            if (!split.by %in% colnames(seu@meta.data)) {
+                rlang::abort(paste0("split.by variable '", split.by, "' not found in meta.data."))
+            }
+            df$split_var <- seu@meta.data[cells, split.by]
+        }
+
+        # order == TRUE -> the highest values are drawn on top
+        # this is useful when you want to specifically see which cells highly use the isoform
+        if (is.null(split.by)) {
+            if (order == TRUE) {
+                df <- df[order(!is.na(df$usage), df$usage, na.last = FALSE), , drop = FALSE]
+            } else {
+                df <- df[order(!is.na(df$usage)), , drop = FALSE]
+            }
+        } else {
+            if (order == TRUE) {
+                df <- df[order(df$split_var, !is.na(df$usage), df$usage, na.last = FALSE), , drop = FALSE]
+            } else {
+                df <- df[order(df$split_var, !is.na(df$usage)), , drop = FALSE]
+            }
+        }
+
+        # Plot
+        axis_names <- colnames(embeds)
+        p <- ggplot2::ggplot(df, ggplot2::aes(x = .data[["dim1"]], y = .data[["dim2"]], color = .data[["usage"]])) +
+            ggplot2::geom_point(size = pt.size) +
+            ggplot2::scale_color_viridis_c(
+                option = "plasma",
+                limits = c(0, 1),
+                na.value = "lightgrey",
+                name = "Isoform\nusage"
+            ) +
+            ggplot2::labs(
+                title = transcript_id,
+                subtitle = gene_id,
+                x = axis_names[1],
+                y = axis_names[2]
+            ) +
+            .matisse_theme() + # use the Matisse theme
+            ggplot2::theme(
+                strip.background = ggplot2::element_blank(),
+                strip.text = ggplot2::element_text(face = "bold", size = 11)
+            )
+
+        if (!is.null(split.by)) {
+            p <- p + ggplot2::facet_wrap(~ split_var)
+        }
+
+        p
+    }
+)
+
+
+
+# =============================================================================
+# PlotIUHeatmap
+# Plots isoform usage per cell as a heatmap, with rows as transcripts and columns as cells. 
+# Optional hierarchical clustering or rows and/or columns. 
+# =============================================================================
+setMethod("PlotIUHeatmap", "MatisseObject",
+          function(object,
+                   transcripts     = NULL,
+                   cells           = NULL,
+                   group_by        = "seurat_clusters",
+                   min_gene_count  = 5L,
+                   cluster_rows    = TRUE,
+                   cluster_cols    = FALSE,
+                   max_cells       = 1000L,
+                   max_transcripts = 50L,
+                   na_colour       = "grey90",
+                   title           = NULL, ...) {
+
+  if (object@input.mode != "transcript") {
+    rlang::abort("PlotIUHeatmap() is only applicable for MatisseObjects created in 'transcript' mode.")
+  }
+
+  seu <- object@seurat
+  iu_assay <- .get_assay_safe(seu, "isoform_usage")
+  if (is.null(iu_assay)) {
+    rlang::abort("No 'isoform_usage' assay found. Run CalculateIU() first.")
+  }
+  gene_assay <- .get_assay_safe(seu, "gene")
+  if (is.null(gene_assay)) {
+    rlang::abort("No 'gene' assay found. Provide gene counts via CreateMatisseObject().")
+  }
+
+  iu_mat <- .get_assay_layer(iu_assay, "data") # sparse transcripts x cells
+  gene_mat <- .get_assay_layer(gene_assay, "data") # sparse genes x cells 
+
+  all_cells <- colnames(iu_mat)
+  all_tx <- rownames(iu_mat)
+
+  # Keep valid input cells and transcripts
+  cells <- cells %||% all_cells
+  transcripts <- transcripts %||% all_tx
+
+  bad_cells <- setdiff(cells, all_cells)
+  bad_tx <- setdiff(transcripts, all_tx)
+  if (length(bad_cells) > 0L) rlang::warn("Some cell barcodes not found; skipping.")
+  if (length(bad_tx) > 0L) rlang::warn("Some transcript IDs not found; skipping.")
+  cells <- intersect(cells, all_cells)
+  transcripts <- intersect(transcripts, all_tx)
+
+  if (length(cells) == 0L || length(transcripts) == 0L) {
+    rlang::abort("No valid cells or transcripts remaining after filtering.")
+  }
+
+  # Map transcripts -> parent genes 
+  mart_filtered <- biomart[
+    !is.na(biomart$external_gene_name) & biomart$external_gene_name != "",
+    c("ensembl_transcript_id", "external_gene_name"),
+    drop = FALSE
+  ]
+  parent_genes <- mart_filtered$external_gene_name[
+    match(transcripts, mart_filtered$ensembl_transcript_id)
+  ]
+  if (all(is.na(parent_genes)) && !is.null(seu@misc$tx2gene)) { # fallback for simulations with names like G1
+    parent_genes <- unname(seu@misc$tx2gene[transcripts])
+  }
+
+  valid_tx <- !is.na(parent_genes) & parent_genes %in% rownames(gene_mat)
+  transcripts <- transcripts[valid_tx]
+  parent_genes <- parent_genes[valid_tx]
+
+  if (length(transcripts) == 0L) {
+    rlang::abort("No overlapping transcripts found between 'isoform_usage', 'gene', and transcript to gene mapping.")
+  }
+
+  # Cap cells first (cheap on sparse matrix)
+  if (length(cells) > max_cells) {
+    cells <- sample(cells, max_cells)
+  }
+
+  # Make IU and gene counts dense for selected transcripts and cells, then mask low gene counts
+  iu_sub <- as.matrix(iu_mat[transcripts, cells, drop = FALSE])
+  gc_sub <- as.matrix(gene_mat[parent_genes, cells, drop = FALSE])
+  iu_sub[gc_sub < min_gene_count] <- NA_real_
+
+  # Keep only cells that pass min_gene_count for at least one plotted transcript
+  passing_cells <- colSums(!is.na(iu_sub)) > 0L
+  if (!any(passing_cells)) {
+    rlang::abort(paste0("No cells pass min_gene_count = ", min_gene_count, " for the selected transcripts."))
+  }
+  cells <- cells[passing_cells]
+  iu_sub <- iu_sub[, cells, drop = FALSE]
+
+  # Cap transcripts by variance (after masking)
+  # keeping the highest variance transcripts if we have more transcripts supplied than the max_transcripts param
+  if (length(transcripts) > max_transcripts) {
+    row_vars <- apply(iu_sub, 1, stats::var, na.rm = TRUE)
+    row_vars[is.na(row_vars)] <- 0
+    keep_idx <- order(row_vars, decreasing = TRUE)[seq_len(max_transcripts)]
+    transcripts <- transcripts[keep_idx]
+    iu_sub <- iu_sub[keep_idx, , drop = FALSE]
+    rlang::inform(paste0(
+      "Showing top ", max_transcripts, " highest-variance transcripts. ",
+      "Pass `transcripts` explicitly or increase `max_transcripts` to change this."))
+  }
+
+  # Cluster rows/transcripts by IU values across cells
+  if (cluster_rows && nrow(iu_sub) > 1L && sum(!is.na(iu_sub)) > 0L) { 
+    iu_row_clust <- iu_sub
+    iu_row_clust[is.na(iu_row_clust)] <- 0.5 
+    row_order <- tryCatch(
+      stats::hclust(stats::dist(iu_row_clust))$order,
+      error = function(e) seq_len(nrow(iu_sub))
+    )
+  } else {
+    row_order <- seq_len(nrow(iu_sub))
+  }
+  tx_ordered <- transcripts[row_order]
+
+  # Cluster cells by IU
+  grp <- NULL
+  if (!is.null(group_by)) {
+    if (!group_by %in% colnames(seu@meta.data)) {
+      rlang::abort(paste0("Metadata column '", group_by, "' not found in Seurat meta.data."))
+    }
+    grp <- as.character(seu@meta.data[[group_by]])[match(cells, colnames(seu))]
+
+    if (cluster_cols && ncol(iu_sub) > 1L) {
+      # Cluster cells within each group so the top bar stays cleanly grouped
+      col_order <- unlist(lapply(unique(grp), function(g) {
+        idx <- which(grp == g)
+        if (length(idx) <= 2L) return(idx)
+        mat_g <- iu_sub[, idx, drop = FALSE]
+        mat_g[is.na(mat_g)] <- 0.5
+        ord_g <- tryCatch(
+          stats::hclust(stats::dist(t(mat_g)))$order,
+          error = function(e) seq_along(idx)
+        )
+        idx[ord_g]
+      }), use.names = FALSE)
+    } else {
+      col_order <- order(grp)
+    }
+  } else if (cluster_cols && ncol(iu_sub) > 1L && any(!is.na(iu_sub))) {
+    iu_col_clust <- iu_sub
+    iu_col_clust[is.na(iu_col_clust)] <- 0.5 # replace the NA with 0.5 since clustering can't handle NA
+    col_order <- tryCatch(
+      stats::hclust(stats::dist(t(iu_col_clust)))$order,
+      error = function(e) seq_len(ncol(iu_sub))
+    )
+  } else {
+    col_order <- seq_len(ncol(iu_sub))
+  }
+
+  cells <- cells[col_order]
+  if (!is.null(grp)) grp <- grp[col_order]
+
+  tx_levels <- rev(tx_ordered)
+  y_levels  <- if (!is.null(group_by)) c(tx_levels, "__group_bar__") else tx_levels
+
+  # transcripts x cells df of IU values after subsetting and clustering
+  df <- data.frame(
+    cell       = factor(rep(cells, each = length(tx_ordered)), levels = cells),
+    transcript = factor(rep(tx_ordered, times = length(cells)), levels = y_levels),
+    iu         = as.vector(iu_sub[tx_ordered, cells])
+  )
+
+  p <- ggplot2::ggplot(df, ggplot2::aes(
+    x    = .data$cell,
+    y    = .data$transcript,
+    fill = .data$iu)) +
+    ggplot2::geom_tile() +
+    ggplot2::scale_fill_gradientn(
+      colours  = colorRamps::magenta2green(100),
+      na.value = na_colour,
+      limits   = c(0, 1),
+      name     = "IU"
+  ) +
+    ggplot2::labs(title = title %||% "Isoform Usage Heatmap")
+
+  # Top cell-type annotation bar 
+  if (!is.null(group_by)) {
+    bar_df <- data.frame(
+      cell       = factor(cells, levels = cells),
+      transcript = factor("__group_bar__", levels = y_levels),
+      group      = factor(grp, levels = unique(grp))
+    )
+    n_groups   <- length(levels(bar_df$group))
+    fill_scale <- if (n_groups <= 8L) {
+      ggplot2::scale_fill_brewer(palette = "Set1", name = group_by)
+    } else {
+      ggplot2::scale_fill_discrete(name = group_by)
+    }
+    p <- p +
+      ggnewscale::new_scale_fill() +
+      ggplot2::geom_tile(
+        data = bar_df,
+        ggplot2::aes(x = .data$cell, y = .data$transcript, fill = .data$group),
+        height = 0.25,     # 25% of a transcript row's height (adjust as needed)
+        vjust  = 0,        # align to the bottom of the sentinel row (flush with top transcript)
+        inherit.aes = FALSE
+      ) +
+      fill_scale +
+      ggplot2::scale_y_discrete(breaks = tx_levels, drop = FALSE)
+  }
+
+  p +
+    .matisse_theme() +
+    ggplot2::theme(
+      axis.text.x  = ggplot2::element_blank(),
+      axis.ticks.x = ggplot2::element_blank(),
+      axis.title.x = ggplot2::element_blank(),
+      axis.text.y  = ggplot2::element_text(size = 8L),
+      axis.title.y = ggplot2::element_blank()
+    )
+})
+
+
+
+
+
 # Return data.frame: junction_id | start | end | role
 .cov_jxn_coords <- function(object, ev) {
   if (object@input.mode == "junction") {

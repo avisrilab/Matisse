@@ -121,6 +121,7 @@ setMethod("CalculatePSI", "MatisseObject",
       min_coverage = min_coverage,
       cells        = colnames(tx_counts)
     )
+    result$psi <- .psi_to_dense_na(result$psi)
   }
 
   # Store PSI, inclusion, and exclusion in an Assay5 named "psi"

@@ -247,3 +247,134 @@ setGeneric("PlotSashimi",
                     colours   = c(inclusion = "#4393c3", exclusion = "#d6604d"),
                     title     = NULL, ...)
              standardGeneric("PlotSashimi"))
+
+
+
+
+### new functions added for Isoform Usage analysis 
+
+
+
+
+#' Plot per-cell isoform usage on a dimensionality reduction
+#'
+#' Cells whose parent gene count is below \code{min_gene_count} are masked as \code{NA}
+#' Optionally split by a cell metadata column.
+#'
+#' @param object A \code{MatisseObject}.
+#' @param transcript_id Character. A single transcript ID; run
+#'   \code{rownames(GetSeurat(obj)[["isoform_usage"]])} to list available IDs.
+#' @param ... Additional arguments (see \code{\link{plotIU}}).
+#' @return A \code{ggplot} object.
+#' @export
+setGeneric("PlotIU",
+           function(object, transcript_id,
+                    min_gene_count = 5L,
+                    reduction      = "umap",
+                    pt.size        = 0.5,
+                    order          = TRUE,
+                    split.by       = NULL,
+                    verbose        = TRUE, ...)
+           standardGeneric("PlotIU"))
+
+#' Calculate per-cell isoform usage
+#'
+#' Computes transcript-level isoform usage proportions relative to aggregated
+#' parent gene counts for a \code{MatisseObject} created in transcript mode.
+#' and stores it in the \code{"isoform_usage"} assay of the \code{MatisseObject}
+#'
+#' @param object A \code{MatisseObject}.
+#' @param min_gene_count Integer. Minimum parent gene count required per cell
+#'   to compute isoform usage.
+#' @param verbose Logical.
+#' @param ... Additional arguments (see \code{\link{CalculateIU}}).
+#' @return A \code{MatisseObject} with the \code{"isoform_usage"} assay added.
+#' @export
+setGeneric("CalculateIU",
+           function(object,
+                    min_gene_count = 5L,
+                    verbose        = TRUE, ...)
+           standardGeneric("CalculateIU"))
+
+#' Test differential isoform usage for a single transcript
+#'
+#' @param object A \code{MatisseObject}.
+#' @param transcript_id Character. A single transcript ID; run
+#'   \code{rownames(GetSeurat(obj)[["isoform_usage"]])} to list available IDs.
+#' @param group1 Character vector. First cell group (cell type, cluster, or
+#'   cell barcodes depending on \code{mode}).
+#' @param group2 Character vector. Second cell group.
+#' @param method Statistical test used to test differential usage. KS: Kolmogorov–Smirnov;
+#'    AD: Anderson-Darling; Fisher: Fisher's exact
+#' @param ... Additional arguments (see \code{\link{CalculateDiffIU}}).
+#' @return A list or data.frame with differential isoform usage test results.
+#' @export
+setGeneric("CalculateDiffIU",
+           function(object, transcript_id,
+                    group1,
+                    group2,
+                    mode           = c("cell_type", "cluster", "ids"),
+                    method         = c("KS", "AD", "Fisher"),
+                    min_gene_count = 5L,
+                    min_cells      = 10L,
+                    celltype_col, 
+                    cluster_col    = "seurat_clusters",
+                    nboots         = 2000L,
+                    verbose        = TRUE, ...)
+           standardGeneric("CalculateDiffIU"))
+
+#' Test differential isoform usage across all transcripts with optional parallelization
+#'
+#' @param object A \code{MatisseObject}.
+#' @param group1 Character vector. First cell group (cell type, cluster, or
+#'   cell barcodes depending on \code{mode}).
+#' @param group2 Character vector. Second cell group.
+#' @param method Statistical test used to test differential usage. "KS": Kolmogorov–Smirnov;
+#'   "AD": Anderson-Darling; "Fisher": Fisher's exact
+#' @param ... Additional arguments (see \code{\link{CalculateDiffIUAll}}).
+#' @return A data.frame of differential isoform usage test results across all
+#'   tested transcripts.
+#' @export
+setGeneric("CalculateDiffIUAll",
+           function(object, group1, group2,
+                    mode                = c("cell_type", "cluster", "ids"),
+                    method              = c("KS", "AD", "Fisher"),
+                    min_gene_count      = 5L,
+                    min_cells           = 10L,
+                    celltype_col,
+                    cluster_col         = "seurat_clusters",
+                    nboots              = 5000L,
+                    skip_single_isoform = TRUE,
+                    ncores              = 1L,
+                    verbose             = TRUE, ...)
+           standardGeneric("CalculateDiffIUAll"))
+
+
+#' Plot per-cell isoform usage heatmap
+#'
+#' Visualizes transcript-level isoform usage across single cells as a heatmap. 
+#' Cells whose parent gene count falls
+#' below \code{min_gene_count} are masked as \code{NA}. Optionally displays a
+#' cell-type annotation bar along the top and hierarchichally clusters rows and/or columns.
+#'
+#' @param object A \code{MatisseObject} created in transcript mode.
+#' @param transcripts Character vector of transcript IDs to plot. If
+#'   \code{NULL}, the top \code{max_transcripts} highest-variance transcripts
+#'   are selected.
+#' @param group_by Character for cell grouping label. Default: "seurat_clusters."
+#' @param ... Additional arguments (see \code{\link{PlotIUHeatmap}}).
+#' @return A \code{ggplot} object.
+#' @export
+setGeneric("PlotIUHeatmap",
+           function(object,
+                    transcripts     = NULL,
+                    cells           = NULL,
+                    group_by        = "seurat_clusters",
+                    min_gene_count  = 5L,
+                    cluster_rows    = TRUE,
+                    cluster_cols    = FALSE,
+                    max_cells       = 500L,
+                    max_transcripts = 50L,
+                    na_colour       = "grey90",
+                    title           = NULL, ...)
+           standardGeneric("PlotIUHeatmap"))

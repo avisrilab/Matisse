@@ -268,3 +268,5 @@ MergeMatisse <- function(x, y, add_cell_ids = c("x", "y"), verbose = TRUE) {
   not_na  <- !is.na(psi_csc@x)
   tabulate(psi_csc@i[not_na] + 1L, nbins = nrow(psi_sparse))
 }
+
+
