@@ -14,6 +14,8 @@
   resolution = 0.8,
   method = NULL,
   algorithm = 1,
+  leiden_method = c("leidenbase", "igraph"),
+  leiden_objective_function = c("modularity", "CPM"),
   n.start = 10,
   n.iter = 10,
   random.seed = 0,
@@ -26,6 +28,50 @@
 }
 \arguments{
 \item{object}{A \code{MatisseObject}.}
+
+\item{graph.name}{Name of graph to use for the clustering algorithm}
+
+\item{cluster.name}{Name of output clusters}
+
+\item{modularity.fxn}{Modularity function (1 = standard; 2 = alternative).}
+
+\item{initial.membership}{Passed to the `initial_membership` parameter
+of `leidenbase::leiden_find_partition`.}
+
+\item{node.sizes}{Passed to the `node_sizes` parameter of
+`leidenbase::leiden_find_partition`.}
+
+\item{resolution}{Value of the resolution parameter, use a value above
+(below) 1.0 if you want to obtain a larger (smaller) number of communities.}
+
+\item{method}{DEPRECATED.}
+
+\item{algorithm}{Algorithm for modularity optimization (1 = original Louvain
+algorithm; 2 = Louvain algorithm with multilevel refinement; 3 = SLM
+algorithm; 4 = Leiden algorithm).}
+
+\item{leiden_method}{Choose from the leidenbase ("leidenbase") or igraph ("igraph") packages for running leiden.
+Default is "leidenbase"}
+
+\item{leiden_objective_function}{objective function to use if `leiden_method = "igraph"`.
+See \code{\link[igraph]{cluster_leiden}} for more information.
+Default is "modularity".}
+
+\item{n.start}{Number of random starts.}
+
+\item{n.iter}{Maximal number of iterations per random start.}
+
+\item{random.seed}{Seed of the random number generator.}
+
+\item{group.singletons}{Group singletons into nearest cluster. If FALSE, assign all singletons to
+a "singleton" group}
+
+\item{temp.file.location}{Directory where intermediate files will be written.
+Specify the ABSOLUTE path.}
+
+\item{edge.file.name}{Edge file to use as input for modularity optimizer jar.}
+
+\item{verbose}{Print output}
 
 \item{...}{Additional arguments forwarded to
 \code{\link[Seurat]{FindClusters}} (e.g. \code{resolution}).}

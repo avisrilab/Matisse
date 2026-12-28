@@ -15,6 +15,9 @@ S3method(RunUMAP,MatisseObject)
 S3method(SCTransform,MatisseObject)
 export("MatisseMeta<-")
 export(BuildJunctionEvents)
+export(CalculateDiffIU)
+export(CalculateDiffIUAll)
+export(CalculateIU)
 export(CalculatePSI)
 export(CreateMatisseObject)
 export(FilterCells)
@@ -24,6 +27,7 @@ export(GetSeurat)
 export(MatisseMeta)
 export(MergeMatisse)
 export(PlotHeatmap)
+export(PlotIUHeatmap)
 export(PlotSashimi)
 export(PlotUMAP)
 export(PlotViolin)
@@ -31,6 +35,7 @@ export(ReadSTARsoloSJ)
 export(ReadTranscriptMatrix)
 export(SetPSI)
 export(SummarizePSI)
+export(PlotIU)
 exportClasses(MatisseObject)
 exportMethods("$")
 exportMethods("[")
@@ -44,51 +49,69 @@ exportMethods(PlotUMAP)
 exportMethods(PlotViolin)
 exportMethods(dim)
 exportMethods(show)
-importFrom(Matrix,Matrix)
-importFrom(Matrix,colSums)
-importFrom(Matrix,nnzero)
-importFrom(Matrix,rowSums)
-importFrom(Matrix,sparseMatrix)
-importFrom(Matrix,t)
-importFrom(Seurat,CenterTitle)
-importFrom(Seurat,FindClusters)
-importFrom(Seurat,FindMarkers)
-importFrom(Seurat,FindNeighbors)
-importFrom(Seurat,RunPCA)
-importFrom(Seurat,RunUMAP)
-importFrom(Seurat,SCTransform)
-importFrom(SeuratObject,"DefaultAssay<-")
-importFrom(SeuratObject,AddMetaData)
-importFrom(SeuratObject,DefaultAssay)
-importFrom(Signac,FindTopFeatures)
-importFrom(Signac,RunSVD)
-importFrom(Signac,RunTFIDF)
-importFrom(cli,cli_alert_info)
-importFrom(cli,cli_alert_success)
-importFrom(cli,cli_alert_warning)
+importFrom(Matrix,
+  Matrix,
+  colSums,
+  nnzero,
+  rowSums,
+  sparseMatrix,
+  t
+)
+importFrom(Seurat,
+  CenterTitle,
+  FindClusters,
+  FindMarkers,
+  FindNeighbors,
+  RunPCA,
+  RunUMAP,
+  SCTransform
+)
+importFrom(SeuratObject,
+  "DefaultAssay<-",
+  AddMetaData,
+  DefaultAssay
+)
+importFrom(Signac,
+  FindTopFeatures,
+  RunSVD,
+  RunTFIDF
+)
+importFrom(cli,
+  cli_alert_info,
+  cli_alert_success,
+  cli_alert_warning
+)
 importFrom(cowplot,theme_cowplot)
-importFrom(methods,as)
-importFrom(methods,initialize)
-importFrom(methods,is)
-importFrom(methods,isVirtualClass)
-importFrom(methods,new)
-importFrom(methods,prototype)
-importFrom(methods,setClass)
-importFrom(methods,setGeneric)
-importFrom(methods,setMethod)
-importFrom(methods,setValidity)
-importFrom(methods,show)
-importFrom(methods,slot)
-importFrom(methods,validObject)
-importFrom(rlang,"%||%")
-importFrom(rlang,.data)
-importFrom(rlang,abort)
-importFrom(rlang,inform)
-importFrom(rlang,warn)
-importFrom(stats,dist)
-importFrom(stats,hclust)
-importFrom(stats,median)
-importFrom(stats,sd)
-importFrom(stats,var)
-importFrom(utils,.DollarNames)
-importFrom(utils,packageVersion)
+importFrom(methods,
+  as,
+  initialize,
+  is,
+  isVirtualClass,
+  new,
+  prototype,
+  setClass,
+  setGeneric,
+  setMethod,
+  setValidity,
+  show,
+  slot,
+  validObject
+)
+importFrom(rlang,
+  "%||%",
+  .data,
+  abort,
+  inform,
+  warn
+)
+importFrom(stats,
+  dist,
+  hclust,
+  median,
+  sd,
+  var
+)
+importFrom(utils,
+  .DollarNames,
+  packageVersion
+)

@@ -29,6 +29,58 @@
 \arguments{
 \item{object}{A \code{MatisseObject}.}
 
+\item{reduction}{Reduction to use as input for building the (S)NN}
+
+\item{dims}{Dimensions of reduction to use as input}
+
+\item{assay}{Assay to use in construction of (S)NN; used only when \code{dims}
+is \code{NULL}}
+
+\item{features}{Features to use as input for building the (S)NN; used only when
+\code{dims} is \code{NULL}}
+
+\item{k.param}{Defines k for the k-nearest neighbor algorithm}
+
+\item{return.neighbor}{Return result as \code{\link[SeuratObject]{Neighbor}} object. Not
+used with distance matrix input.}
+
+\item{compute.SNN}{also compute the shared nearest neighbor graph}
+
+\item{prune.SNN}{Sets the cutoff for acceptable Jaccard index when
+computing the neighborhood overlap for the SNN construction. Any edges with
+values less than or equal to this will be set to 0 and removed from the SNN
+graph. Essentially sets the stringency of pruning (0 --- no pruning, 1 ---
+prune everything).}
+
+\item{nn.method}{Method for nearest neighbor finding. Options include: rann,
+annoy}
+
+\item{n.trees}{More trees gives higher precision when using annoy approximate
+nearest neighbor search}
+
+\item{annoy.metric}{Distance metric for annoy. Options include: euclidean,
+cosine, manhattan, and hamming}
+
+\item{nn.eps}{Error bound when performing nearest neighbor search using RANN;
+default of 0.0 implies exact nearest neighbor search}
+
+\item{verbose}{Whether or not to print output to the console}
+
+\item{do.plot}{Plot SNN graph on tSNE coordinates}
+
+\item{graph.name}{Optional naming parameter for stored (S)NN graph
+(or Neighbor object, if return.neighbor = TRUE). Default is assay.name_(s)nn.
+To store both the neighbor graph and the shared nearest neighbor (SNN) graph,
+you must supply a vector containing two names to the \code{graph.name}
+parameter. The first element in the vector will be used to store the nearest
+neighbor (NN) graph, and the second element used to store the SNN graph. If
+only one name is supplied, only the NN graph is stored.}
+
+\item{l2.norm}{Take L2Norm of the data}
+
+\item{cache.index}{Include cached index in returned Neighbor object
+(only relevant if return.neighbor = TRUE)}
+
 \item{...}{Additional arguments forwarded to
 \code{\link[Seurat]{FindNeighbors}} (e.g. \code{dims}, \code{reduction}).}
 }

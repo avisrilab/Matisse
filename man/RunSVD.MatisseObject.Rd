@@ -19,6 +19,23 @@
 \arguments{
 \item{object}{A \code{MatisseObject}.}
 
+\item{assay}{Which assay to use. If NULL, use the default assay}
+
+\item{features}{Which features to use. If NULL, use variable features}
+
+\item{pca}{Run PCA. Setting this option to TRUE will perform implicit scaling
+and centering of the input matrix to enable memory-efficient computation of
+the principal components.}
+
+\item{n}{Number of singular values to compute}
+
+\item{reduction.key}{Key for dimension reduction object}
+
+\item{scale.max}{Clipping value for cell embeddings.
+Default (NULL) is no clipping.}
+
+\item{verbose}{Print messages}
+
 \item{...}{Additional arguments forwarded to \code{\link[Signac]{RunSVD}}
 (e.g. \code{n}, \code{assay}).}
 }

@@ -76,5 +76,10 @@ Useful links:
 \author{
 \strong{Maintainer}: Avi Srivastava \email{avisrilab@gmail.com} (\href{https://orcid.org/0000-0001-9798-2079}{ORCID})
 
+Authors:
+\itemize{
+  \item Avi Srivastava \email{avisrilab@gmail.com} (\href{https://orcid.org/0000-0001-9798-2079}{ORCID})
+}
+
 }
 \keyword{internal}

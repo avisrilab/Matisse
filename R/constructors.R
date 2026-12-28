@@ -139,7 +139,7 @@ CreateMatisseObject <- function(
         "`events` must be a character vector of file paths or a data.frame; ",
         "got '", class(events)[1L], "'."))
     }
-  }
+  } # if events is NULL, transcript mode will still work with IU only
 
   if (verbose) {
     cli::cli_alert_info(paste0(
@@ -214,6 +214,17 @@ CreateMatisseObject <- function(
   if (!defer_psi && has_events && (has_junctions || has_transcripts)) {
     obj <- CalculatePSI(obj, min_coverage = min_coverage, verbose = verbose)
   }
+
+  # for long-read data set, aggregate gene level counts and calculate isoform usage
+  if (input_mode == "transcript" && has_transcripts) {
+    obj@seurat <- .aggregate_gene_counts(
+    tx_counts = transcript_counts,
+    cells     = colnames(obj@seurat),
+    seurat    = obj@seurat,
+    verbose   = verbose
+  )
+  obj <- CalculateIU(obj, verbose = verbose)
+}
 
   obj
 }
@@ -476,4 +487,51 @@ CreateMatisseObject <- function(
     inclusion = Matrix::Matrix(round(inc_mat), sparse = TRUE),
     exclusion = Matrix::Matrix(round(exc_mat), sparse = TRUE)
   )
+}
+
+
+.aggregate_gene_counts <- function(tx_counts, cells, seurat, verbose) {
+
+  tx_names <- rownames(tx_counts)
+
+  common_tx <- intersect(tx_names, biomart$ensembl_transcript_id)
+  if (length(common_tx) == 0L) {
+    stop("No overlapping transcripts found between rownames(tx_counts) and biomart$ensembl_transcript_id.")
+  }
+
+  # Align counts and mapping to the same transcript order
+  tx_sub <- tx_counts[common_tx, , drop = FALSE]
+  match_idx <- match(common_tx, biomart$ensembl_transcript_id)
+  genes <- biomart$external_gene_name[match_idx]
+
+  # Build sparse (genes x transcripts) indicator matrix and multiply
+  unique_genes <- unique(genes)
+  row_idx <- match(genes, unique_genes)
+  col_idx <- seq_along(common_tx)
+
+  tx_to_gene <- Matrix::sparseMatrix(
+    i = row_idx,
+    j = col_idx,
+    x = 1,
+    dims = c(length(unique_genes), length(common_tx)),
+    dimnames = list(unique_genes, common_tx)
+  )
+
+  # Matrix multiplication sums all transcript counts belonging to each gene
+  gene_mat <- tx_to_gene %*% tx_sub
+
+  # If a Seurat object is supplied, store in the "gene" assay (data slot/layer)
+
+  gene_assay <- SeuratObject::CreateAssay5Object(data = gene_mat)
+  colnames(gene_mat) <- cells
+  
+  seurat[["gene"]] <- gene_assay
+
+  if (verbose) {
+    cli::cli_alert_info(
+      "Added 'gene' assay: {nrow(gene_mat)} genes")
+  }
+
+  seurat
+
 }
